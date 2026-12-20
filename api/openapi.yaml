@@ -1,0 +1,169 @@
+openapi: 3.0.3
+info:
+  title: Club Voting API
+  version: 1.0.0
+  description: Электронное голосование студенческого клуба. Один участник (voterId) голосует в каждом голосовании один раз.
+servers:
+  - url: http://localhost:8080
+paths:
+  /api/votings:
+    get:
+      summary: Список голосований
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Voting" } } } } }
+    post:
+      summary: Создать голосование
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/VotingRequest" } } } }
+      responses:
+        "201": { description: Создано (заголовок Location), content: { application/json: { schema: { $ref: "#/components/schemas/Voting" } } } }
+        "400": { $ref: "#/components/responses/Error" }
+  /api/votings/{id}:
+    parameters: [ { $ref: "#/components/parameters/id" } ]
+    get:
+      summary: Получить голосование
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Voting" } } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    put:
+      summary: Изменить голосование (пока оно открыто)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/VotingRequest" } } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Voting" } } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+    delete:
+      summary: Удалить голосование вместе с вариантами и голосами
+      responses:
+        "204": { description: Удалено }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/votings/{id}/options:
+    parameters: [ { $ref: "#/components/parameters/id" } ]
+    get:
+      summary: Варианты ответа голосования
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Option" } } } } }
+        "404": { $ref: "#/components/responses/Error" }
+    post:
+      summary: Добавить вариант ответа
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/OptionRequest" } } } }
+      responses:
+        "201": { description: Создано (заголовок Location), content: { application/json: { schema: { $ref: "#/components/schemas/Option" } } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /api/votings/{id}/options/{optionId}:
+    parameters:
+      - { $ref: "#/components/parameters/id" }
+      - { $ref: "#/components/parameters/optionId" }
+    put:
+      summary: Изменить вариант ответа
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/OptionRequest" } } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Option" } } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+    delete:
+      summary: Удалить вариант ответа
+      responses:
+        "204": { description: Удалено }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /api/votings/{id}/votes:
+    parameters: [ { $ref: "#/components/parameters/id" } ]
+    post:
+      summary: Проголосовать
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/VoteRequest" } } } }
+      responses:
+        "201": { description: Голос принят, content: { application/json: { schema: { $ref: "#/components/schemas/Vote" } } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: Голосование закрыто или участник уже голосовал, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/votings/{id}/results:
+    parameters: [ { $ref: "#/components/parameters/id" } ]
+    get:
+      summary: Результаты голосования
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Results" } } } }
+        "404": { $ref: "#/components/responses/Error" }
+  /health:
+    get:
+      summary: Проверка работоспособности
+      responses:
+        "200": { description: OK }
+components:
+  parameters:
+    id: { name: id, in: path, required: true, schema: { type: integer, format: int64, minimum: 1 } }
+    optionId: { name: optionId, in: path, required: true, schema: { type: integer, format: int64, minimum: 1 } }
+  responses:
+    Error:
+      description: Ошибка в едином формате
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+  schemas:
+    VotingRequest:
+      type: object
+      required: [title, endsAt]
+      properties:
+        title: { type: string, minLength: 3, maxLength: 100, example: Выбор председателя клуба }
+        description: { type: string, maxLength: 500 }
+        endsAt: { type: string, format: date-time, example: "2027-01-15T18:00:00Z" }
+    Voting:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        title: { type: string }
+        description: { type: string }
+        endsAt: { type: string, format: date-time }
+        createdAt: { type: string, format: date-time }
+        isOpen: { type: boolean }
+    OptionRequest:
+      type: object
+      required: [title]
+      properties:
+        title: { type: string, minLength: 3, maxLength: 100, example: Кандидат А }
+    Option:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        votingId: { type: integer, format: int64 }
+        title: { type: string }
+    VoteRequest:
+      type: object
+      required: [optionId, voterId]
+      properties:
+        optionId: { type: integer, format: int64 }
+        voterId: { type: string, maxLength: 64, example: student-2024-017 }
+    Vote:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        votingId: { type: integer, format: int64 }
+        optionId: { type: integer, format: int64 }
+        voterId: { type: string }
+        createdAt: { type: string, format: date-time }
+    Results:
+      type: object
+      properties:
+        votingId: { type: integer, format: int64 }
+        title: { type: string }
+        isOpen: { type: boolean }
+        totalVotes: { type: integer, format: int64 }
+        options:
+          type: array
+          items:
+            type: object
+            properties:
+              optionId: { type: integer, format: int64 }
+              title: { type: string }
+              votes: { type: integer, format: int64 }
+              percent: { type: number, format: double }
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code: { type: string, enum: [validation_error, not_found, conflict, internal_error] }
+            message: { type: string }
